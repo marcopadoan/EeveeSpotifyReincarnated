@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
-# Strip Watch + every native .appex from Spotify.ipa so sideload resigners
-# don't choke on entitlements they can't satisfy. Modifies in place.
+# Strip Watch components and optionally native .appex from Spotify.ipa.
+# Modifies in place.
 #
-# Usage: Tools/strip-ipa.sh path/to/Eevee.ipa
+# Usage: Tools/strip-ipa.sh [--watch-only] path/to/Eevee.ipa
 
 set -euo pipefail
 
+MODE=all
+if [ "${1:-}" = "--watch-only" ]; then
+    MODE=watch
+    shift
+fi
+
 IPA="${1:-}"
-[ -f "$IPA" ] || { echo "usage: $0 path/to/Eevee.ipa" >&2; exit 1; }
+[ -f "$IPA" ] || { echo "usage: $0 [--watch-only] path/to/Eevee.ipa" >&2; exit 1; }
 
 IPA_ABS=$(cd "$(dirname "$IPA")" && pwd)/$(basename "$IPA")
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
@@ -26,12 +32,12 @@ rm -rf \
     "$APP/WatchKit" \
     "$APP/WatchKitSupport" \
     "$APP/com.apple.WatchPlaceholder" \
-    "$APP/PlugIns" \
-    "$APP/Extensions" \
     "$WORK/Payload/WatchKitSupport"
 
-# Catches anything nested (frameworks, odd layouts) the top-level rm missed.
-find "$APP" -name '*.appex' -type d -prune -exec rm -rf {} +
+if [ "$MODE" = all ]; then
+    rm -rf "$APP/PlugIns" "$APP/Extensions"
+    find "$APP" -name '*.appex' -type d -prune -exec rm -rf {} +
+fi
 
 python3 - "$APP" <<'PY'
 import os

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 
-import os
 import plistlib
 import subprocess
 import tempfile
@@ -18,9 +17,8 @@ def write_plist(path, values):
         plistlib.dump(values, handle)
 
 
-with tempfile.TemporaryDirectory(prefix="eevee-strip-test.") as tmp:
-    tmp = Path(tmp)
-    payload = tmp / "Payload"
+def create_ipa(path):
+    payload = path / "Payload"
     spotify = payload / "Spotify.app"
     spotify.mkdir(parents=True)
 
@@ -43,17 +41,32 @@ with tempfile.TemporaryDirectory(prefix="eevee-strip-test.") as tmp:
         {"CFBundleIdentifier": "com.spotify.client.extension"},
     )
 
-    ipa = tmp / "EeveeSpotify.ipa"
+    ipa = path / "EeveeSpotify.ipa"
     with zipfile.ZipFile(ipa, "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in payload.rglob("*"):
-            if path.is_file():
-                archive.write(path, path.relative_to(tmp))
+        for file in payload.rglob("*"):
+            if file.is_file():
+                archive.write(file, file.relative_to(path))
+    return ipa
 
-    subprocess.run([str(SCRIPT), str(ipa)], check=True)
 
+def archive_names(ipa):
     with zipfile.ZipFile(ipa) as archive:
-        names = set(archive.namelist())
+        return set(archive.namelist())
 
+
+with tempfile.TemporaryDirectory(prefix="eevee-strip-test.") as tmp:
+    tmp = Path(tmp)
+    ipa = create_ipa(tmp)
+    subprocess.run([str(SCRIPT), str(ipa)], check=True)
+    names = archive_names(ipa)
     assert not any("Watch" in name or "appex" in name for name in names), names
 
-print("Strip IPA test passed")
+with tempfile.TemporaryDirectory(prefix="eevee-watch-strip-test.") as tmp:
+    tmp = Path(tmp)
+    ipa = create_ipa(tmp)
+    subprocess.run([str(SCRIPT), "--watch-only", str(ipa)], check=True)
+    names = archive_names(ipa)
+    assert not any("Watch" in name for name in names), names
+    assert any("Spotify.appex/Info.plist" in name for name in names), names
+
+print("Strip IPA tests passed")

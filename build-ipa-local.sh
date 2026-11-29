@@ -11,7 +11,7 @@
 #      group containers, CloudKit stub). LC-injected via ipapatch in step 6.
 #   4. cyan inject deb-contents (dylib + framework + bundle) into vanilla IPA.
 #   5. ipapatch LC-inject zxPluginsInject into main exec + every appex.
-#   6. Strip Watch.app if it survived cyan -du.
+#   6. Strip Watch components if they survived cyan -du.
 #
 # Requires: theos, cyan (pyzule-rw), ipapatch, dpkg, ldid, python3.
 
@@ -86,7 +86,7 @@ python3 NativeDownloads/tools/package_lyrics_viewer.py "$OUT_IPA" --output "$LYR
 mv -f "$LYRICS_IPA" "$OUT_IPA"
 
 # Belt-and-suspenders: cyan -du strips appex/Watch but verify.
-zip -d "$OUT_IPA" "Payload/Spotify.app/Watch*" "Watch*" 2>/dev/null || true
+Tools/strip-ipa.sh --watch-only "$OUT_IPA"
 
 color "7/8  stage alternate app icons"
 # Copies Assets/AppIcon/*.png into Spotify.app and registers each stem under
